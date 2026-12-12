@@ -278,7 +278,15 @@ def run_ollama_prompt(
     if provider == "cloud_llm":
         cfg = _get_ai_config(db)
         chosen_model = model or cfg["llm_model"] or status["default_model"]
-        endpoint = f"{cfg['llm_url']}/chat/completions"
+        base_llm = cfg["llm_url"].rstrip("/")
+        if base_llm.endswith("/chat/completions"):
+            endpoint = base_llm
+        elif base_llm == "https://generativelanguage.googleapis.com/v1beta":
+            endpoint = f"{base_llm}/openai/chat/completions"
+        elif base_llm == "https://generativelanguage.googleapis.com":
+            endpoint = f"{base_llm}/v1beta/openai/chat/completions"
+        else:
+            endpoint = f"{base_llm}/chat/completions"
         try:
             with httpx.Client(timeout=60.0) as client:
                 resp = client.post(
@@ -302,7 +310,7 @@ def run_ollama_prompt(
                     "provider": "cloud_llm",
                     "model": chosen_model,
                     "response": None,
-                    "error": f"Cloud LLM returned HTTP {resp.status_code}: {resp.text[:300]}",
+                    "error": f"Cloud LLM ({endpoint}, model={chosen_model}) returned HTTP {resp.status_code}: {resp.text[:300]}",
                 }
         except Exception as exc:
             return {"available": True, "provider": "cloud_llm", "model": chosen_model, "response": None, "error": str(exc)}
