@@ -68,6 +68,9 @@ def get_settings_list(
 ):
     env = get_settings()
     defaults = [
+        {"key": "LLM_API_URL", "value": env.LLM_API_URL, "is_secret": False},
+        {"key": "LLM_API_KEY", "value": env.LLM_API_KEY, "is_secret": True},
+        {"key": "LLM_MODEL", "value": env.LLM_MODEL, "is_secret": False},
         {"key": "OLLAMA_BASE_URL", "value": env.OLLAMA_BASE_URL, "is_secret": False},
         {"key": "OLLAMA_DEFAULT_MODEL", "value": env.OLLAMA_DEFAULT_MODEL, "is_secret": False},
         {"key": "GSC_CLIENT_ID", "value": env.GSC_CLIENT_ID, "is_secret": False},

@@ -80,15 +80,19 @@ export function AiAssistantPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-ink">Local AI SEO Assistant</h1>
+          <h1 className="font-display text-2xl font-bold text-ink">AI SEO Assistant</h1>
           <p className="text-xs text-muted mt-1">
-            Optional local Ollama integration · Prompts are grounded strictly in your measured crawl findings
+            Cloud-ready Built-in SEO Engine + optional Cloud LLM (Groq/Gemini/OpenRouter) or Local Ollama · Grounded strictly in your measured crawl findings
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge variant={status?.available ? "success" : "warning"}>
-            {status?.available ? `Ollama Online (${status.models.length} models)` : "Ollama Offline (Optional)"}
+          <Badge variant={status?.provider === "builtin" ? "indigo" : "success"}>
+            {status?.provider === "cloud_llm"
+              ? `Cloud LLM Online (${status.default_model})`
+              : status?.provider === "ollama"
+              ? `Ollama Online (${status.models?.length || 1} models)`
+              : "Built-in SEO Engine (24/7 Cloud)"}
           </Badge>
           <Button
             variant="secondary"
@@ -116,10 +120,10 @@ export function AiAssistantPage() {
         </div>
       </div>
 
-      {!status?.available && (
-        <Card className="p-4 border-warning/30 bg-warning/10 text-xs text-ink">
-          <span className="font-semibold">Ollama is optional: </span>
-          {status?.message || "Install and run Ollama locally (`ollama serve` and `ollama pull llama3.2`) to enable local AI SEO advice."}
+      {status?.provider === "builtin" && (
+        <Card className="p-4 border-indigo/25 bg-lavender/45 text-xs text-ink">
+          <span className="font-semibold text-indigo">24/7 Cloud Mode Active: </span>
+          {status?.message}
         </Card>
       )}
 
@@ -137,7 +141,7 @@ export function AiAssistantPage() {
             variant="lavender"
             size="sm"
             onClick={() => runQuickFocus.mutate(btn.key)}
-            disabled={!status?.available || runQuickFocus.isPending}
+            disabled={runQuickFocus.isPending}
           >
             <Sparkles className="w-3.5 h-3.5" />
             {btn.label}
@@ -182,10 +186,10 @@ export function AiAssistantPage() {
           <Input
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ask Splora360 AI about your site's measured SEO data..."
-            disabled={!status?.available || sendChat.isPending}
+            placeholder="Ask Splora360 AI about titles, broken links, slow pages, or SEO action plan..."
+            disabled={sendChat.isPending}
           />
-          <Button type="submit" disabled={!status?.available || sendChat.isPending || !prompt.trim()}>
+          <Button type="submit" disabled={sendChat.isPending || !prompt.trim()}>
             <Send className="w-4 h-4" />
             Send
           </Button>

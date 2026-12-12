@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_DEFAULT_MODEL: str = "llama3.2"
 
+    # Optional Free Cloud OpenAI-Compatible LLM (Groq, Gemini OpenAI endpoint, OpenRouter)
+    LLM_API_URL: str = ""
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = ""
+
     # Optional Google Search Console OAuth2
     GSC_CLIENT_ID: str = ""
     GSC_CLIENT_SECRET: str = ""

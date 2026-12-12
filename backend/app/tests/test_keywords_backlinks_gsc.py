@@ -1,11 +1,12 @@
+from app.core.config import get_settings
 from app.models import CrawledPage, CrawlJob, Project, User
-from app.services.ai_assistant import check_ollama_status
+from app.services.ai_assistant import check_ollama_status, run_ollama_prompt
 from app.services.backlinks import build_internal_link_graph, import_backlinks_csv
 from app.services.gsc import get_gsc_summary, import_gsc_csv
 from app.services.keywords import extract_onpage_keywords
 
 
-def test_keywords_gsc_backlinks_and_ai_fallback(db_session):
+def test_keywords_gsc_backlinks_and_ai_fallback(db_session, monkeypatch):
     user = User(email="seo@test.local", full_name="SEO Pro", hashed_password="x", role="user")
     db_session.add(user)
     db_session.commit()
@@ -63,5 +64,11 @@ def test_keywords_gsc_backlinks_and_ai_fallback(db_session):
     assert graph["has_crawl"] is True
     assert len(graph["nodes"]) == 1
 
-    ollama = check_ollama_status(db_session)
-    assert "available" in ollama
+    monkeypatch.setattr(get_settings(), "OLLAMA_BASE_URL", "http://127.0.0.1:59999")
+    ai_status = check_ollama_status(db_session)
+    assert ai_status["available"] is True
+    assert ai_status["provider"] == "builtin"
+
+    ai_resp = run_ollama_prompt(db_session, project, "Suggest title and meta rewrites")
+    assert ai_resp["error"] is None
+    assert "example.org" in ai_resp["response"]
