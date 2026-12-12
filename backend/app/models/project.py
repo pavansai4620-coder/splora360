@@ -24,6 +24,9 @@ class Project(Base):
     crawl_delay_ms: Mapped[int] = mapped_column(Integer, default=200, nullable=False)
     respect_robots: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     use_playwright: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    auto_crawl_frequency: Mapped[str] = mapped_column(
+        String(20), default="none", server_default="none", nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False

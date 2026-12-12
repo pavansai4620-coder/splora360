@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FolderKanban, Play, Plus, Trash2, XCircle } from "lucide-react";
+import { CalendarClock, FolderKanban, Play, Plus, Trash2, XCircle } from "lucide-react";
 
+import { ProjectSummary } from "@/components/layout/AppShell";
+import { BentoCard } from "@/components/ui/MotionPrimitives";
 import {
   Badge,
   Button,
@@ -14,8 +16,8 @@ import {
   Input,
 } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
+import { toast } from "@/stores/toastStore";
 import { useUIStore } from "@/stores/uiStore";
-import { ProjectSummary } from "@/components/layout/AppShell";
 
 export function ProjectsPage() {
   const qc = useQueryClient();
@@ -25,6 +27,7 @@ export function ProjectsPage() {
   const [baseUrl, setBaseUrl] = useState("");
   const [maxPages, setMaxPages] = useState(30);
   const [maxDepth, setMaxDepth] = useState(3);
+  const [schedule, setSchedule] = useState<"none" | "daily" | "weekly">("none");
   const [engine, setEngine] = useState<"httpx_bs4" | "scrapy" | "playwright">("httpx_bs4");
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +54,7 @@ export function ProjectsPage() {
           max_pages: Number(maxPages),
           max_depth: Number(maxDepth),
           respect_robots: true,
+          auto_crawl_frequency: schedule,
         }),
       }),
     onSuccess: (created) => {
@@ -59,14 +63,30 @@ export function ProjectsPage() {
       setBaseUrl("");
       setError(null);
       setActiveProjectId(created.id);
+      toast.success("Project created", `${created.domain} is ready to crawl.`);
       qc.invalidateQueries({ queryKey: ["projects"] });
     },
     onError: (err: any) => setError(err.message),
   });
 
+  const updateSchedule = useMutation({
+    mutationFn: ({ id, freq }: { id: number; freq: string }) =>
+      apiFetch(`/projects/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({ auto_crawl_frequency: freq }),
+      }),
+    onSuccess: () => {
+      toast.success("Schedule updated");
+      qc.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+
   const deleteProject = useMutation({
     mutationFn: (id: number) => apiFetch(`/projects/${id}`, { method: "DELETE" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+    onSuccess: () => {
+      toast.info("Project deleted");
+      qc.invalidateQueries({ queryKey: ["projects"] });
+    },
   });
 
   const launchCrawl = useMutation({
@@ -76,15 +96,19 @@ export function ProjectsPage() {
         body: JSON.stringify({ engine }),
       }),
     onSuccess: () => {
+      toast.success("Crawl started", `Engine: ${engine}`);
       qc.invalidateQueries({ queryKey: ["project-crawls", activeProjectId] });
       qc.invalidateQueries({ queryKey: ["project-overview", activeProjectId] });
     },
-    onError: (err: any) => setError(err.message),
+    onError: (err: any) => toast.error("Failed to start crawl", err.message),
   });
 
   const cancelCrawl = useMutation({
     mutationFn: (jobId: number) => apiFetch(`/crawls/${jobId}/cancel`, { method: "POST" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["project-crawls", activeProjectId] }),
+    onSuccess: () => {
+      toast.info("Crawl cancelled");
+      qc.invalidateQueries({ queryKey: ["project-crawls", activeProjectId] });
+    },
   });
 
   return (
@@ -93,7 +117,7 @@ export function ProjectsPage() {
         <div>
           <h1 className="font-display text-2xl font-bold text-ink">Website Projects & Crawls</h1>
           <p className="text-xs text-muted mt-1">
-            Manage domains, SSRF-validated crawl limits, and choose between HTTPX/BS4, Scrapy, or Playwright.
+            Manage domains, SSRF-validated crawl limits, recurring schedules, and crawler engines.
           </p>
         </div>
 
@@ -117,14 +141,26 @@ export function ProjectsPage() {
                 <label className="block text-xs font-semibold mb-1">Target Website URL</label>
                 <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://example.com" />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Max Pages (1–200)</label>
+                  <label className="block text-xs font-semibold mb-1">Max Pages</label>
                   <Input type="number" value={maxPages} onChange={(e) => setMaxPages(Number(e.target.value))} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Max Depth (1–5)</label>
+                  <label className="block text-xs font-semibold mb-1">Max Depth</label>
                   <Input type="number" value={maxDepth} onChange={(e) => setMaxDepth(Number(e.target.value))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Schedule</label>
+                  <select
+                    value={schedule}
+                    onChange={(e) => setSchedule(e.target.value as any)}
+                    className="w-full h-9 px-2 rounded-lg border border-border bg-surface text-xs"
+                  >
+                    <option value="none">Manual</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                  </select>
                 </div>
               </div>
               <Button
@@ -150,12 +186,13 @@ export function ProjectsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {projects.map((p) => {
+          {projects.map((p, idx) => {
             const isSelected = p.id === activeProjectId;
             return (
-              <Card
+              <BentoCard
                 key={p.id}
-                className={`p-5 flex flex-col justify-between transition ${
+                delay={idx * 0.04}
+                className={`p-5 flex flex-col justify-between ${
                   isSelected ? "ring-2 ring-indigo/40 border-indigo/40" : ""
                 }`}
               >
@@ -179,6 +216,19 @@ export function ProjectsPage() {
                     <Badge>Depth {p.max_depth}</Badge>
                     <Badge variant="indigo">{p.respect_robots ? "robots.txt obeyed" : "ignore robots"}</Badge>
                   </div>
+                  <div className="mt-3 flex items-center gap-2 text-xs">
+                    <CalendarClock className="w-3.5 h-3.5 text-muted" />
+                    <span className="text-muted">Auto-crawl:</span>
+                    <select
+                      value={p.auto_crawl_frequency || "none"}
+                      onChange={(e) => updateSchedule.mutate({ id: p.id, freq: e.target.value })}
+                      className="h-7 px-2 rounded border border-border bg-surface-muted text-[11px] font-medium text-ink"
+                    >
+                      <option value="none">Manual only</option>
+                      <option value="daily">Daily</option>
+                      <option value="weekly">Weekly</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 mt-5 pt-4 border-t border-border">
@@ -201,7 +251,7 @@ export function ProjectsPage() {
                     <Play className="w-3.5 h-3.5" /> Crawl
                   </Button>
                 </div>
-              </Card>
+              </BentoCard>
             );
           })}
         </div>
@@ -276,11 +326,7 @@ export function ProjectsPage() {
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         {(c.status === "queued" || c.status === "running") && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => cancelCrawl.mutate(c.id)}
-                          >
+                          <Button variant="ghost" size="sm" onClick={() => cancelCrawl.mutate(c.id)}>
                             <XCircle className="w-3.5 h-3.5 text-error" /> Cancel
                           </Button>
                         )}

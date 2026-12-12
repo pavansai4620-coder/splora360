@@ -1,8 +1,10 @@
-import { useEffect } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   BarChart3,
+  Bell,
   Bot,
   ChevronLeft,
   ChevronRight,
@@ -24,6 +26,9 @@ import {
 } from "lucide-react";
 
 import { SploraLogo } from "@/components/brand/SploraLogo";
+import { CommandPalette } from "@/components/layout/CommandPalette";
+import { PageTransition } from "@/components/ui/MotionPrimitives";
+import { Badge } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/authStore";
@@ -38,6 +43,7 @@ export interface ProjectSummary {
   max_depth: number;
   respect_robots: boolean;
   use_playwright: boolean;
+  auto_crawl_frequency?: string;
 }
 
 const NAV_GROUPS = [
@@ -78,13 +84,33 @@ const NAV_GROUPS = [
 
 export function AppShell() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuthStore();
   const { theme, toggleTheme, activeProjectId, setActiveProjectId, sidebarCollapsed, toggleSidebar } =
     useUIStore();
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const { data: projects = [] } = useQuery({
     queryKey: ["projects"],
     queryFn: () => apiFetch<ProjectSummary[]>("/projects"),
+  });
+
+  const { data: alertsData } = useQuery({
+    queryKey: ["project-alerts", activeProjectId],
+    queryFn: () => apiFetch<{ alerts: any[] }>(`/projects/${activeProjectId}/alerts`),
+    enabled: !!activeProjectId,
   });
 
   useEffect(() => {
@@ -94,9 +120,12 @@ export function AppShell() {
   }, [projects, activeProjectId, setActiveProjectId]);
 
   const activeProject = projects.find((p) => p.id === activeProjectId) || null;
+  const alerts = alertsData?.alerts || [];
 
   return (
     <div className="min-h-screen flex bg-bg text-ink">
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} projects={projects} />
+
       {/* Sidebar */}
       <aside
         className={cn(
@@ -133,16 +162,27 @@ export function AppShell() {
                       to={item.to}
                       className={({ isActive }) =>
                         cn(
-                          "flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors",
+                          "relative flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors",
                           isActive
-                            ? "bg-lavender text-indigo font-semibold"
+                            ? "text-indigo font-semibold"
                             : "text-muted hover:text-ink hover:bg-surface-muted"
                         )
                       }
                       title={item.label}
                     >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                      {({ isActive }) => (
+                        <>
+                          {isActive && (
+                            <motion.span
+                              layoutId="sidebar-active-pill"
+                              transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                              className="absolute inset-0 rounded-lg bg-lavender -z-0"
+                            />
+                          )}
+                          <Icon className="w-4 h-4 shrink-0 relative z-10" />
+                          {!sidebarCollapsed && <span className="truncate relative z-10">{item.label}</span>}
+                        </>
+                      )}
                     </NavLink>
                   );
                 })}
@@ -184,11 +224,11 @@ export function AppShell() {
         <header className="sticky top-0 z-20 h-14 bg-surface/90 backdrop-blur border-b border-border px-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-2 bg-surface-muted border border-border rounded-lg px-2.5 py-1.5">
-              <Search className="w-3.5 h-3.5 text-indigo shrink-0" />
+              <Globe className="w-3.5 h-3.5 text-indigo shrink-0" />
               <select
                 value={activeProjectId ?? ""}
                 onChange={(e) => setActiveProjectId(e.target.value ? Number(e.target.value) : null)}
-                className="bg-transparent text-xs font-semibold text-ink focus:outline-none pr-2 max-w-[240px]"
+                className="bg-transparent text-xs font-semibold text-ink focus:outline-none pr-2 max-w-[200px]"
                 aria-label="Active Website Project"
               >
                 {projects.length === 0 ? (
@@ -203,13 +243,75 @@ export function AppShell() {
               </select>
             </div>
             {activeProject && (
-              <span className="hidden md:inline-block font-mono text-[11px] text-muted truncate">
+              <span className="hidden lg:inline-block font-mono text-[11px] text-muted truncate">
                 {activeProject.base_url}
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="hidden sm:inline-flex items-center gap-2 h-8 px-3 rounded-lg border border-border bg-surface-muted/70 text-xs text-muted hover:text-ink hover:border-indigo/40 transition"
+            >
+              <Search className="w-3.5 h-3.5 text-indigo" />
+              <span>Quick jump...</span>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-surface border border-border">
+                Ctrl K
+              </kbd>
+            </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setAlertsOpen((v) => !v)}
+                className="relative p-2 rounded-lg border border-border bg-surface text-muted hover:text-ink hover:bg-surface-muted transition"
+                aria-label="SEO Alerts"
+              >
+                <Bell className="w-4 h-4" />
+                {alerts.length > 0 && (
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-indigo" />
+                )}
+              </button>
+
+              <AnimatePresence>
+                {alertsOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                    transition={{ duration: 0.14 }}
+                    className="absolute right-0 mt-2 w-80 rounded-xl border border-border bg-surface shadow-elevated p-3 z-40"
+                  >
+                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
+                      <span className="font-display font-bold text-xs text-ink">Crawl Alerts</span>
+                      <Badge variant="indigo">{alerts.length}</Badge>
+                    </div>
+                    {alerts.length === 0 ? (
+                      <p className="text-xs text-muted py-4 text-center">
+                        No alerts yet. Run crawls to track score shifts & 4xx regressions.
+                      </p>
+                    ) : (
+                      <div className="space-y-2 max-h-64 overflow-y-auto">
+                        {alerts.map((a: any) => (
+                          <div key={a.id} className="p-2.5 rounded-lg bg-surface-muted/70 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-ink">{a.title}</span>
+                              <Badge variant={a.type === "error" ? "error" : a.type === "success" ? "success" : "warning"}>
+                                {a.type}
+                              </Badge>
+                            </div>
+                            {a.detail && <p className="text-[11px] text-muted mt-1 truncate">{a.detail}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             <button
               type="button"
               onClick={toggleTheme}
@@ -222,7 +324,9 @@ export function AppShell() {
         </header>
 
         <main className="flex-1 p-5 md:p-7 max-w-[1440px] w-full mx-auto">
-          <Outlet />
+          <PageTransition key={location.pathname}>
+            <Outlet />
+          </PageTransition>
         </main>
       </div>
     </div>

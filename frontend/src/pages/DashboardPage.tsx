@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -22,6 +23,7 @@ import {
 } from "recharts";
 
 import { SploraOrbit } from "@/components/charts/SploraOrbit";
+import { AnimatedNumber, BentoCard } from "@/components/ui/MotionPrimitives";
 import {
   Badge,
   Button,
@@ -31,7 +33,7 @@ import {
   Skeleton,
 } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
-import { formatMs, formatNumber } from "@/lib/utils";
+import { toast } from "@/stores/toastStore";
 import { useUIStore } from "@/stores/uiStore";
 
 export function DashboardPage() {
@@ -64,8 +66,10 @@ export function DashboardPage() {
         body: JSON.stringify({ engine: "httpx_bs4" }),
       }),
     onSuccess: () => {
+      toast.success("Crawl started", "Running background site audit and 47 SEO rules.");
       qc.invalidateQueries({ queryKey: ["project-overview", activeProjectId] });
     },
+    onError: (e: any) => toast.error("Failed to start crawl", e.message),
   });
 
   if (!activeProjectId) {
@@ -74,11 +78,7 @@ export function DashboardPage() {
         icon={FolderPlus}
         title="Launch your first SEO intelligence project"
         description="Add a website domain to crawl live pages, evaluate 47 deterministic technical rules, and activate the Splora Orbit dashboard."
-        action={
-          <Button onClick={() => navigate("/projects")}>
-            Create First Project
-          </Button>
-        }
+        action={<Button onClick={() => navigate("/projects")}>Create First Project</Button>}
       />
     );
   }
@@ -109,11 +109,12 @@ export function DashboardPage() {
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="font-display text-2xl font-bold text-ink">
-              {overview?.project?.name}
-            </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-display text-2xl font-bold text-ink">{overview?.project?.name}</h1>
             <Badge variant="indigo">{overview?.project?.domain}</Badge>
+            {overview?.project?.auto_crawl_frequency !== "none" && (
+              <Badge variant="success">Auto: {overview?.project?.auto_crawl_frequency}</Badge>
+            )}
           </div>
           <p className="text-xs text-muted mt-1">
             Real-time crawl intelligence · Measured metrics separated from unavailable third-party estimates
@@ -121,10 +122,7 @@ export function DashboardPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Button
-            variant="secondary"
-            onClick={() => navigate("/reports")}
-          >
+          <Button variant="secondary" onClick={() => navigate("/reports")}>
             Export Report
           </Button>
           <Button
@@ -148,25 +146,35 @@ export function DashboardPage() {
 
       {/* Active Crawl Banner */}
       {isCrawling && (
-        <Card className="p-4 border-indigo/30 bg-lavender/45">
-          <div className="flex items-center justify-between text-xs font-semibold text-ink mb-2">
-            <span>Background crawl in progress ({latest.engine})...</span>
-            <span className="font-mono tabular-nums">
-              {latest.pages_crawled} crawled / {latest.pages_discovered} discovered
-            </span>
-          </div>
-          <div className="w-full h-2 rounded-full bg-surface overflow-hidden">
-            <div
-              className="h-full bg-indigo transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-        </Card>
+        <motion.div
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <Card className="p-4 border-indigo/30 bg-lavender/45">
+            <div className="flex items-center justify-between text-xs font-semibold text-ink mb-2">
+              <span className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-indigo animate-ping" />
+                Background crawl in progress ({latest.engine})...
+              </span>
+              <span className="font-mono tabular-nums">
+                {latest.pages_crawled} crawled / {latest.pages_discovered} discovered
+              </span>
+            </div>
+            <div className="w-full h-2 rounded-full bg-surface overflow-hidden">
+              <motion.div
+                className="h-full bg-gradient-to-r from-indigo to-violet"
+                initial={{ width: 0 }}
+                animate={{ width: `${progressPct}%` }}
+                transition={{ duration: 0.35 }}
+              />
+            </div>
+          </Card>
+        </motion.div>
       )}
 
       {/* Bento Row 1: Splora Orbit + Honest KPI Matrix */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-7 p-6">
+        <BentoCard delay={0.03} className="lg:col-span-7 p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-display text-base font-bold text-ink">Splora Orbit</h2>
@@ -186,11 +194,11 @@ export function DashboardPage() {
             }}
             onSelectPillar={(pillar) => navigate(`/site-audit?category=${pillar}`)}
           />
-        </Card>
+        </BentoCard>
 
         {/* Measured vs Unavailable Bento Cards */}
         <div className="lg:col-span-5 grid grid-cols-2 gap-4">
-          <Card className="p-4 flex flex-col justify-between">
+          <BentoCard delay={0.06} className="p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <FileText className="w-4 h-4 text-indigo" />
               <ProvenanceBadge provenance={metrics.pages_crawled?.provenance || "unavailable"} />
@@ -198,12 +206,12 @@ export function DashboardPage() {
             <div className="mt-4">
               <p className="text-xs text-muted">Pages Crawled</p>
               <p className="font-display font-bold text-2xl text-ink tabular-nums mt-0.5">
-                {formatNumber(metrics.pages_crawled?.value)}
+                <AnimatedNumber value={metrics.pages_crawled?.value} fallback="N/A" />
               </p>
             </div>
-          </Card>
+          </BentoCard>
 
-          <Card className="p-4 flex flex-col justify-between">
+          <BentoCard delay={0.1} className="p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <Clock className="w-4 h-4 text-info" />
               <ProvenanceBadge provenance={metrics.avg_response_ms?.provenance || "unavailable"} />
@@ -211,12 +219,12 @@ export function DashboardPage() {
             <div className="mt-4">
               <p className="text-xs text-muted">Avg Response Time</p>
               <p className="font-display font-bold text-2xl text-ink tabular-nums mt-0.5">
-                {formatMs(metrics.avg_response_ms?.value)}
+                <AnimatedNumber value={metrics.avg_response_ms?.value} suffix=" ms" fallback="N/A" />
               </p>
             </div>
-          </Card>
+          </BentoCard>
 
-          <Card className="p-4 flex flex-col justify-between">
+          <BentoCard delay={0.14} className="p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <ShieldAlert className="w-4 h-4 text-error" />
               <ProvenanceBadge provenance={completed ? "measured" : "unavailable"} />
@@ -229,27 +237,25 @@ export function DashboardPage() {
                   : "N/A"}
               </p>
             </div>
-          </Card>
+          </BentoCard>
 
-          <Card className="p-4 flex flex-col justify-between">
+          <BentoCard delay={0.18} className="p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <Globe className="w-4 h-4 text-muted" />
               <ProvenanceBadge provenance={metrics.domain_authority?.provenance || "unavailable"} />
             </div>
             <div className="mt-4">
               <p className="text-xs text-muted">Global Domain Authority</p>
-              <p className="font-display font-bold text-2xl text-muted tabular-nums mt-0.5">
-                N/A
-              </p>
+              <p className="font-display font-bold text-2xl text-muted tabular-nums mt-0.5">N/A</p>
               <p className="text-[10px] text-muted mt-0.5">Requires paid link index</p>
             </div>
-          </Card>
+          </BentoCard>
         </div>
       </div>
 
       {/* Bento Row 2: Score History & Top Audit Findings */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-6 p-5">
+        <BentoCard delay={0.2} className="lg:col-span-6 p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="font-display text-sm font-bold text-ink">Score Evolution</h3>
@@ -293,9 +299,9 @@ export function DashboardPage() {
               Run your first site crawl to chart historical scores.
             </div>
           )}
-        </Card>
+        </BentoCard>
 
-        <Card className="lg:col-span-6 p-5">
+        <BentoCard delay={0.24} className="lg:col-span-6 p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="font-display text-sm font-bold text-ink">Priority Audit Findings</h3>
@@ -315,7 +321,8 @@ export function DashboardPage() {
               {topIssues.slice(0, 6).map((iss) => (
                 <div
                   key={iss.id}
-                  className="p-3 rounded-xl border border-border bg-bg/60 flex items-start justify-between gap-3"
+                  onClick={() => navigate("/site-audit")}
+                  className="p-3 rounded-xl border border-border bg-bg/60 hover:border-indigo/30 cursor-pointer transition flex items-start justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -342,7 +349,7 @@ export function DashboardPage() {
               ))}
             </div>
           )}
-        </Card>
+        </BentoCard>
       </div>
     </div>
   );

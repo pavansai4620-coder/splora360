@@ -76,6 +76,7 @@ def execute_crawl_job(job_id: int) -> None:
         job.robots_txt_content = robots_info["robots_content"]
         job.sitemap_found = robots_info["sitemap_found"]
         job.sitemap_urls_count = robots_info["sitemap_urls_count"]
+        job.sitemap_urls_json = robots_info.get("sitemap_urls", [])[:500]
         can_fetch = robots_info["can_fetch"]
         db.commit()
 

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { AppShell } from "@/components/layout/AppShell";
+import { ToastViewport } from "@/components/ui/MotionPrimitives";
 import { Skeleton } from "@/components/ui/primitives";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -80,6 +81,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </Suspense>
+        <ToastViewport />
       </BrowserRouter>
     </QueryClientProvider>
   );

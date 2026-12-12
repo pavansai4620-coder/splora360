@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import * as d3 from "d3";
 import { motion } from "framer-motion";
 import { Activity, Cpu, FileText, Globe, Link2 } from "lucide-react";
+import { AnimatedNumber } from "@/components/ui/MotionPrimitives";
 import { cn } from "@/lib/utils";
 
 export interface OrbitPillar {
@@ -146,16 +147,19 @@ export function SploraOrbit({ overallScore, pillars, onSelectPillar }: SploraOrb
           role="img"
           aria-label="Splora Orbit 5-Pillar SEO Visualization"
         >
-          {/* Outer orbital ring */}
-          <circle
+          {/* Rotating outer orbital ring */}
+          <motion.circle
             cx={cx}
             cy={cy}
             r={maxOuterR + 13}
             fill="none"
             stroke="currentColor"
-            className="text-border"
-            strokeWidth={1}
-            strokeDasharray="4 5"
+            className="text-indigo/25"
+            strokeWidth={1.2}
+            strokeDasharray="6 6"
+            animate={{ rotate: 360 }}
+            transition={{ repeat: Infinity, duration: 48, ease: "linear" }}
+            style={{ originX: `${cx}px`, originY: `${cy}px` }}
           />
           {/* Inner core ring */}
           <circle
@@ -233,7 +237,7 @@ export function SploraOrbit({ overallScore, pillars, onSelectPillar }: SploraOrb
             Splora Score
           </span>
           <span className="font-display font-extrabold text-3xl text-ink tabular-nums mt-0.5">
-            {overallScore !== null && overallScore !== undefined ? overallScore : "—"}
+            <AnimatedNumber value={overallScore} decimals={1} fallback="—" />
           </span>
           <span className="text-[11px] font-mono text-muted">
             {overallScore !== null && overallScore !== undefined ? "/ 100" : "No crawl"}

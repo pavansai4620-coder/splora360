@@ -50,6 +50,7 @@ class ProjectCreate(BaseModel):
     crawl_delay_ms: int = Field(default=200, ge=0, le=5000)
     respect_robots: bool = True
     use_playwright: bool = False
+    auto_crawl_frequency: str = Field(default="none", pattern="^(none|daily|weekly)$")
 
 
 class ProjectUpdate(BaseModel):
@@ -59,6 +60,7 @@ class ProjectUpdate(BaseModel):
     crawl_delay_ms: Optional[int] = Field(default=None, ge=0, le=5000)
     respect_robots: Optional[bool] = None
     use_playwright: Optional[bool] = None
+    auto_crawl_frequency: Optional[str] = Field(default=None, pattern="^(none|daily|weekly)$")
 
 
 class ProjectOut(BaseModel):
@@ -73,6 +75,7 @@ class ProjectOut(BaseModel):
     crawl_delay_ms: int
     respect_robots: bool
     use_playwright: bool
+    auto_crawl_frequency: str = "none"
     created_at: datetime
     updated_at: datetime
 

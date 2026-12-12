@@ -56,6 +56,7 @@ def create_project(
         crawl_delay_ms=payload.crawl_delay_ms,
         respect_robots=payload.respect_robots,
         use_playwright=payload.use_playwright,
+        auto_crawl_frequency=payload.auto_crawl_frequency,
     )
     db.add(project)
     db.commit()
@@ -89,6 +90,8 @@ def update_project(
         project.respect_robots = payload.respect_robots
     if payload.use_playwright is not None:
         project.use_playwright = payload.use_playwright
+    if payload.auto_crawl_frequency is not None:
+        project.auto_crawl_frequency = payload.auto_crawl_frequency
 
     db.add(project)
     db.commit()

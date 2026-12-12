@@ -28,6 +28,7 @@ class CrawlJob(Base):
     robots_txt_content: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     sitemap_found: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     sitemap_urls_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    sitemap_urls_json: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     ssl_valid: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     ssl_issuer: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     ssl_expires_at: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)

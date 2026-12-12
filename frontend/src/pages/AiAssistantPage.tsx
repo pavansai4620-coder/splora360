@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Bot, RefreshCw, Send, Sparkles } from "lucide-react";
+import { Bot, Copy, RefreshCw, Send, Sparkles } from "lucide-react";
 
+import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
 import { Badge, Button, Card, EmptyState, ErrorBanner, Input } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
+import { toast } from "@/stores/toastStore";
 import { useUIStore } from "@/stores/uiStore";
 
 interface ChatTurn {
@@ -71,7 +73,7 @@ export function AiAssistantPage() {
       <EmptyState
         icon={Bot}
         title="Select a project"
-        description="Choose a project to ask your local Ollama model for SEO insights grounded in measured crawl data."
+        description="Choose a project to ask Splora360 AI for SEO insights grounded in measured crawl data."
       />
     );
   }
@@ -82,7 +84,7 @@ export function AiAssistantPage() {
         <div>
           <h1 className="font-display text-2xl font-bold text-ink">AI SEO Assistant</h1>
           <p className="text-xs text-muted mt-1">
-            Cloud-ready Built-in SEO Engine + optional Cloud LLM (Groq/Gemini/OpenRouter) or Local Ollama · Grounded strictly in your measured crawl findings
+            Cloud LLM (Gemini/Groq), Local Ollama, or 24/7 Built-in SEO Engine · Grounded strictly in measured crawl findings
           </p>
         </div>
 
@@ -99,7 +101,7 @@ export function AiAssistantPage() {
             size="sm"
             onClick={() => recheckOllama()}
             disabled={checkingStatus}
-            title="Re-check local Ollama connection"
+            title="Re-check AI provider connection"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${checkingStatus ? "animate-spin" : ""}`} />
             Refresh
@@ -150,7 +152,7 @@ export function AiAssistantPage() {
       </div>
 
       <Card className="p-5 space-y-4">
-        <div className="min-h-[280px] max-h-[420px] overflow-y-auto space-y-3 pr-1">
+        <div className="min-h-[300px] max-h-[480px] overflow-y-auto space-y-3 pr-1">
           {messages.length === 0 ? (
             <div className="h-64 flex flex-col items-center justify-center text-center text-xs text-muted">
               <Bot className="w-8 h-8 text-indigo/60 mb-2" />
@@ -160,13 +162,30 @@ export function AiAssistantPage() {
             messages.map((m, idx) => (
               <div
                 key={idx}
-                className={`p-3.5 rounded-xl text-xs whitespace-pre-wrap leading-relaxed ${
+                className={`p-4 rounded-xl text-xs leading-relaxed relative group ${
                   m.role === "user"
                     ? "bg-lavender text-ink ml-auto max-w-[80%]"
-                    : "bg-surface-muted text-ink mr-auto max-w-[92%]"
+                    : "bg-surface-muted/75 border border-border text-ink mr-auto max-w-[94%]"
                 }`}
               >
-                {m.content}
+                {m.role === "assistant" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(m.content);
+                        toast.success("Copied AI response");
+                      }}
+                      className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition p-1.5 rounded-lg bg-surface border border-border text-muted hover:text-ink"
+                      title="Copy response"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                    <MarkdownRenderer content={m.content} />
+                  </>
+                ) : (
+                  <span>{m.content}</span>
+                )}
               </div>
             ))
           )}
@@ -191,7 +210,7 @@ export function AiAssistantPage() {
           />
           <Button type="submit" disabled={sendChat.isPending || !prompt.trim()}>
             <Send className="w-4 h-4" />
-            Send
+            {sendChat.isPending ? "Thinking..." : "Send"}
           </Button>
         </form>
       </Card>
