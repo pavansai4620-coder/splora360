@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-app: #F7F8FC;
+  --bg-surface: #FFFFFF;
+  --bg-surface-muted: #F1F2FA;
+  --bg-lavender: #EDEBFC;
+  --text-primary: #171B35;
+  --text-secondary: #69738A;
+  --border-subtle: #E5E7F0;
+}
+
+.dark {
+  --bg-app: #0C0F1E;
+  --bg-surface: #14182D;
+  --bg-surface-muted: #1B203B;
+  --bg-lavender: #22234A;
+  --text-primary: #F3F5FC;
+  --text-secondary: #98A2BC;
+  --border-subtle: #252B48;
+}
+
+@layer base {
+  body {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle architectural grid accent for Splora360 signature headers */
+.splora-grid-bg {
+  background-image: radial-gradient(rgba(81, 70, 216, 0.12) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.dark .splora-grid-bg {
+  background-image: radial-gradient(rgba(131, 103, 238, 0.16) 1px, transparent 1px);
+}

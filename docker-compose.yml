@@ -1,0 +1,38 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: Splora360
+      SECRET_KEY: ${SECRET_KEY:-splora360-change-me-in-production}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/splora360.db}
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    volumes:
+      - splora_data:/data
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: splora360
+      POSTGRES_PASSWORD: splora360_dev_password
+      POSTGRES_DB: splora360
+    ports:
+      - "5432:5432"
+    volumes:
+      - splora_pg:/var/lib/postgresql/data
+
+volumes:
+  splora_data:
+  splora_pg:
