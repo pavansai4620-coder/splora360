@@ -33,6 +33,12 @@ export function CompetitorsPage() {
     enabled: !!activeProjectId,
   });
 
+  const { data: gapMatrix } = useQuery({
+    queryKey: ["competitor-gap", activeProjectId, competitors.length],
+    queryFn: () => apiFetch<any>(`/projects/${activeProjectId}/competitor-gap`),
+    enabled: !!activeProjectId && competitors.length > 0,
+  });
+
   const addComp = useMutation({
     mutationFn: () =>
       apiFetch(`/projects/${activeProjectId}/competitors`, {
@@ -182,6 +188,35 @@ export function CompetitorsPage() {
             </div>
           </Card>
         </div>
+      )}
+
+      {gapMatrix?.ready && (
+        <Card className="p-5 space-y-3">
+          <div>
+            <h2 className="font-display font-bold text-sm text-ink">Multi-Competitor Schema & Tech Gap Matrix</h2>
+            <p className="text-xs text-muted mt-0.5">
+              JSON-LD Schema.org types detected on competitor pages that are currently missing on your domain
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {gapMatrix.missing_schemas.length === 0 ? (
+              <Badge variant="success">Zero Schema.org gaps against crawled competitors</Badge>
+            ) : (
+              gapMatrix.missing_schemas.map((sc: string) => (
+                <Badge key={sc} variant="warning">Missing Schema: {sc}</Badge>
+              ))
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            {gapMatrix.competitor_details.map((cd: any) => (
+              <div key={cd.domain} className="rounded-lg border border-border p-3 text-xs space-y-1">
+                <p className="font-semibold text-ink">{cd.domain}</p>
+                <p className="text-muted">Schemas: {(cd.schema_types || []).join(", ") || "None detected"}</p>
+                <p className="text-muted">Tech: {(cd.tech_stack || []).join(", ") || "None detected"}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
       )}
     </div>
   );

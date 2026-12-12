@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from typing import Optional
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -26,6 +27,13 @@ class Project(Base):
     use_playwright: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     auto_crawl_frequency: Mapped[str] = mapped_column(
         String(20), default="none", server_default="none", nullable=False
+    )
+    brand_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    brand_color: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    webhook_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    ci_api_token: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    min_score_threshold: Mapped[float] = mapped_column(
+        Float, default=75.0, server_default="75.0", nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(

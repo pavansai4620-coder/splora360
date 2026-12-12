@@ -22,6 +22,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { SiteTreeChart } from "@/components/charts/SiteTreeChart";
 import { SploraOrbit } from "@/components/charts/SploraOrbit";
 import { AnimatedNumber, BentoCard } from "@/components/ui/MotionPrimitives";
 import {
@@ -57,6 +58,18 @@ export function DashboardPage() {
     queryKey: ["crawl-issues-top", latestCompletedId],
     queryFn: () => apiFetch<any[]>(`/crawls/${latestCompletedId}/issues`),
     enabled: !!latestCompletedId,
+  });
+
+  const { data: crawlPages = [] } = useQuery({
+    queryKey: ["crawl-pages-dash", latestCompletedId],
+    queryFn: () => apiFetch<any[]>(`/crawls/${latestCompletedId}/pages`),
+    enabled: !!latestCompletedId,
+  });
+
+  const { data: aeoGeo } = useQuery({
+    queryKey: ["project-aeo-dash", activeProjectId, latestCompletedId],
+    queryFn: () => apiFetch<any>(`/projects/${activeProjectId}/aeo-geo`),
+    enabled: !!activeProjectId && !!latestCompletedId,
   });
 
   const startCrawlMutation = useMutation({
@@ -168,6 +181,18 @@ export function DashboardPage() {
                 transition={{ duration: 0.35 }}
               />
             </div>
+            {Array.isArray(latest.crawl_log_json) && latest.crawl_log_json.length > 0 && (
+              <div className="mt-3 max-h-28 overflow-y-auto rounded-lg border border-border bg-surface p-2 font-mono text-[11px] space-y-1">
+                {latest.crawl_log_json.slice(-6).reverse().map((log: any, idx: number) => (
+                  <div key={idx} className="flex items-center justify-between gap-2 text-muted">
+                    <span className="truncate text-ink">{log.url}</span>
+                    <span className="shrink-0">
+                      HTTP {log.status} · {log.ms ?? "—"}ms · {log.words}w
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
         </motion.div>
       )}
@@ -351,6 +376,53 @@ export function DashboardPage() {
           )}
         </BentoCard>
       </div>
+
+      {/* AEO · SEO · GEO · E-E-A-T Strip */}
+      {aeoGeo?.has_crawl && (
+        <BentoCard delay={0.22} className="p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 className="font-display text-sm font-bold text-ink">AEO · SEO · GEO · E-E-A-T Readiness</h3>
+              <p className="text-xs text-muted">Answer Engine & Generative AI Search citation readiness</p>
+            </div>
+            <Link to="/aeo-geo" className="text-xs font-semibold text-indigo inline-flex items-center gap-1">
+              Full AEO/GEO Lab <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { label: "SEO Score", val: aeoGeo.seo_score, color: "text-indigo" },
+              { label: "AEO (Answer Engine)", val: aeoGeo.aeo_score, color: "text-violet" },
+              { label: "GEO (Generative AI)", val: aeoGeo.geo_score, color: "text-info" },
+              { label: "E-E-A-T Trust", val: aeoGeo.eeat_score, color: "text-success" },
+            ].map((item) => (
+              <div key={item.label} className="rounded-xl border border-border bg-surface-muted/40 p-3">
+                <p className="text-[11px] text-muted">{item.label}</p>
+                <p className={`font-display font-bold text-xl tabular-nums mt-0.5 ${item.color}`}>
+                  <AnimatedNumber value={item.val} decimals={1} />
+                  <span className="text-xs text-muted font-normal"> /100</span>
+                </p>
+              </div>
+            ))}
+          </div>
+        </BentoCard>
+      )}
+
+      {/* Interactive D3 Site Architecture Tree */}
+      {crawlPages.length > 0 && (
+        <BentoCard delay={0.26} className="p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 className="font-display text-sm font-bold text-ink">Site Architecture Tree</h3>
+              <p className="text-xs text-muted">Interactive URL hierarchy colored by page SEO health (emerald &ge; 80, amber &ge; 60, red &lt; 60)</p>
+            </div>
+            <Link to="/on-page" className="text-xs font-semibold text-indigo inline-flex items-center gap-1">
+              Inspect Pages <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <SiteTreeChart pages={crawlPages} domain={overview?.project?.domain || "/"} />
+        </BentoCard>
+      )}
     </div>
   );
 }

@@ -21,6 +21,9 @@ const SearchConsolePage = lazy(() => import("@/pages/SearchConsolePage").then((m
 const AiAssistantPage = lazy(() => import("@/pages/AiAssistantPage").then((m) => ({ default: m.AiAssistantPage })));
 const ReportsPage = lazy(() => import("@/pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 const AdminSettingsPage = lazy(() => import("@/pages/AdminSettingsPage").then((m) => ({ default: m.AdminSettingsPage })));
+const AeoGeoPage = lazy(() => import("@/pages/AeoGeoPage").then((m) => ({ default: m.AeoGeoPage })));
+const DeepDiagnosticsPage = lazy(() => import("@/pages/DeepDiagnosticsPage").then((m) => ({ default: m.DeepDiagnosticsPage })));
+const ShareReportPage = lazy(() => import("@/pages/ShareReportPage").then((m) => ({ default: m.ShareReportPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -55,6 +58,7 @@ export default function App() {
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/auth" element={<AuthPage />} />
+            <Route path="/share/:token" element={<ShareReportPage />} />
             <Route
               path="/"
               element={
@@ -74,6 +78,8 @@ export default function App() {
               <Route path="competitors" element={<CompetitorsPage />} />
               <Route path="backlinks" element={<BacklinksPage />} />
               <Route path="search-console" element={<SearchConsolePage />} />
+              <Route path="aeo-geo" element={<AeoGeoPage />} />
+              <Route path="diagnostics" element={<DeepDiagnosticsPage />} />
               <Route path="ai-assistant" element={<AiAssistantPage />} />
               <Route path="reports" element={<ReportsPage />} />
               <Route path="settings" element={<AdminSettingsPage />} />

@@ -92,6 +92,14 @@ def update_project(
         project.use_playwright = payload.use_playwright
     if payload.auto_crawl_frequency is not None:
         project.auto_crawl_frequency = payload.auto_crawl_frequency
+    if payload.brand_name is not None:
+        project.brand_name = payload.brand_name.strip() or None
+    if payload.brand_color is not None:
+        project.brand_color = payload.brand_color.strip() or None
+    if payload.webhook_url is not None:
+        project.webhook_url = payload.webhook_url.strip() or None
+    if payload.min_score_threshold is not None:
+        project.min_score_threshold = payload.min_score_threshold
 
     db.add(project)
     db.commit()

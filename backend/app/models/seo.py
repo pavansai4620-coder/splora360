@@ -153,3 +153,36 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = relationship("User", back_populates="audit_logs")
+
+
+class ShareLink(Base):
+    __tablename__ = "share_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    project_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token: Mapped[str] = mapped_column(String(80), unique=True, index=True, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class PageSpeedSnapshot(Base):
+    __tablename__ = "pagespeed_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    project_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    url: Mapped[str] = mapped_column(String(1024), nullable=False)
+    strategy: Mapped[str] = mapped_column(String(20), default="mobile", nullable=False)
+    lcp_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    cls: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    inp_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    fcp_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    speed_index_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    perf_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    accessibility_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    best_practices_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    seo_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

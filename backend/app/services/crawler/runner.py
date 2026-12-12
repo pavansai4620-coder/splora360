@@ -20,6 +20,8 @@ from app.services.crawler.parser import (
     normalize_url,
     parse_html_page,
 )
+from app.services.aeo_geo import compute_aeo_geo_eeat_scores, evaluate_ai_bots_robots
+from app.services.advanced_seo import notify_webhook_if_configured
 from app.services.crawler.robots import fetch_robots_and_sitemap, inspect_ssl
 from app.services.keywords import extract_onpage_keywords
 from app.services.seo.rules import evaluate_seo_rules
@@ -77,6 +79,11 @@ def execute_crawl_job(job_id: int) -> None:
         job.sitemap_found = robots_info["sitemap_found"]
         job.sitemap_urls_count = robots_info["sitemap_urls_count"]
         job.sitemap_urls_json = robots_info.get("sitemap_urls", [])[:500]
+        job.llms_txt_found = robots_info.get("llms_txt_found", False)
+        job.llms_txt_content = robots_info.get("llms_txt_content")
+        job.ai_bots_policy_json = evaluate_ai_bots_robots(job.robots_txt_found, job.robots_txt_content)
+        crawl_logs: List[dict] = []
+        job.crawl_log_json = crawl_logs
         can_fetch = robots_info["can_fetch"]
         db.commit()
 
@@ -122,6 +129,15 @@ def execute_crawl_job(job_id: int) -> None:
                 )
                 crawled_pages.append(page_obj)
                 tech_stack_all.update(parsed_data.get("tech_stack", []))
+                crawl_logs.append(
+                    {
+                        "url": page_obj.final_url,
+                        "status": page_obj.status_code,
+                        "ms": page_obj.response_time_ms,
+                        "words": page_obj.word_count,
+                    }
+                )
+                job.crawl_log_json = crawl_logs[-100:]
                 for lnk in parsed_data.get("links", []):
                     raw_links_buffer.append({"source_page": page_obj, **lnk})
                 job.pages_crawled = len(crawled_pages)
@@ -197,6 +213,15 @@ def execute_crawl_job(job_id: int) -> None:
                 page_obj = _persist_crawled_page(db, job, project, raw, parsed_data, depth=depth)
                 crawled_pages.append(page_obj)
                 tech_stack_all.update(parsed_data.get("tech_stack", []))
+                crawl_logs.append(
+                    {
+                        "url": page_obj.final_url,
+                        "status": page_obj.status_code,
+                        "ms": page_obj.response_time_ms,
+                        "words": page_obj.word_count,
+                    }
+                )
+                job.crawl_log_json = crawl_logs[-100:]
 
                 for lnk in parsed_data.get("links", []):
                     raw_links_buffer.append({"source_page": page_obj, **lnk})
@@ -262,13 +287,18 @@ def execute_crawl_job(job_id: int) -> None:
         db.flush()
 
         compute_scores(job, crawled_pages, issues)
+        aeo_geo = compute_aeo_geo_eeat_scores(job, crawled_pages, project)
+        job.aeo_score = aeo_geo["aeo_score"]
+        job.geo_score = aeo_geo["geo_score"]
+        job.eeat_score = aeo_geo["eeat_score"]
         job.tech_stack_json = sorted(tech_stack_all)
         job.status = "completed"
         job.completed_at = _utcnow()
         db.commit()
 
-        # 4. Extract on-page keywords automatically
+        # 4. Extract on-page keywords automatically & fire optional webhooks
         extract_onpage_keywords(db, project.id, job.id)
+        notify_webhook_if_configured(project, job)
 
     except Exception as exc:
         db.rollback()
@@ -336,6 +366,7 @@ def _persist_crawled_page(
         has_schema_jsonld=parsed["has_schema_jsonld"],
         schema_types_json=parsed["schema_types_json"],
         hreflang_json=parsed["hreflang_json"],
+        aeo_geo_signals_json=parsed.get("aeo_geo_signals"),
         body_text_sample=parsed["body_text_sample"],
     )
     db.add(page)

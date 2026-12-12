@@ -47,7 +47,14 @@ def generate_pdf_report(db: Session, project: Project) -> Tuple[bytes, str]:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=letter, rightMargin=40, leftMargin=40, topMargin=40, bottomMargin=40)
     styles = getSampleStyleSheet()
-    indigo = colors.HexColor("#5146D8")
+    brand_label = (project.brand_name or "").strip() or "Splora360"
+    raw_hex = (project.brand_color or "#5146D8").strip()
+    if not (len(raw_hex) in (4, 7) and raw_hex.startswith("#")):
+        raw_hex = "#5146D8"
+    try:
+        indigo = colors.HexColor(raw_hex)
+    except Exception:
+        indigo = colors.HexColor("#5146D8")
     ink = colors.HexColor("#171B35")
     lavender = colors.HexColor("#EDEBFC")
 
@@ -56,7 +63,7 @@ def generate_pdf_report(db: Session, project: Project) -> Tuple[bytes, str]:
     body_style = ParagraphStyle("SploraBody", parent=styles["Normal"], fontSize=9.5, leading=13)
 
     story = [
-        Paragraph(f"Splora360 SEO Intelligence Report — {project.name}", title_style),
+        Paragraph(f"{brand_label} SEO Intelligence Report — {project.name}", title_style),
         Paragraph(
             f"Domain: {project.domain} &nbsp;|&nbsp; Base URL: {project.base_url} &nbsp;|&nbsp; "
             f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
@@ -100,6 +107,35 @@ def generate_pdf_report(db: Session, project: Project) -> Tuple[bytes, str]:
             )
         )
         story.append(t)
+
+        story.append(Paragraph("AI Search Readiness (AEO · GEO · E-E-A-T)", h2_style))
+        ai_data = [
+            ["SEO Score", "AEO (Answer Engine)", "GEO (Generative AI)", "E-E-A-T Trust", "/llms.txt"],
+            [
+                f"{latest.overall_score}/100",
+                f"{latest.aeo_score if latest.aeo_score is not None else 'N/A'}",
+                f"{latest.geo_score if latest.geo_score is not None else 'N/A'}",
+                f"{latest.eeat_score if latest.eeat_score is not None else 'N/A'}",
+                "Found" if latest.llms_txt_found else "Missing",
+            ],
+        ]
+        at = Table(ai_data, colWidths=[96, 118, 118, 108, 92])
+        at.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), ink),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("BACKGROUND", (0, 1), (-1, 1), lavender),
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#E5E7F0")),
+                    ("FONTSIZE", (0, 0), (-1, -1), 9.5),
+                    ("TOPPADDING", (0, 0), (-1, -1), 6),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        story.append(at)
 
         story.append(Paragraph(f"Top Audit Findings ({len(issues)} total issues across {len(pages)} pages)", h2_style))
         issue_rows = [["Rule", "Severity", "Pillar", "Issue", "Affected URL"]]
@@ -215,6 +251,10 @@ def generate_xlsx_report(db: Session, project: Project) -> Tuple[bytes, str]:
         ws_sum.append(["Performance Score", latest.performance_score, "Estimated (Weighted)"])
         ws_sum.append(["Links Score", latest.links_score, "Estimated (Weighted)"])
         ws_sum.append(["Indexability Score", latest.indexability_score, "Estimated (Weighted)"])
+        ws_sum.append(["AEO Score (Answer Engine)", latest.aeo_score if latest.aeo_score is not None else "N/A", "Deterministic Crawl Signals"])
+        ws_sum.append(["GEO Score (Generative AI)", latest.geo_score if latest.geo_score is not None else "N/A", "Deterministic Crawl Signals"])
+        ws_sum.append(["E-E-A-T Trust Score", latest.eeat_score if latest.eeat_score is not None else "N/A", "Deterministic Crawl Signals"])
+        ws_sum.append(["llms.txt Found", str(bool(latest.llms_txt_found)), "Measured"])
         ws_sum.append(["Pages Crawled", latest.pages_crawled, "Measured"])
         ws_sum.append(["Robots.txt Found", str(latest.robots_txt_found), "Measured"])
         ws_sum.append(["Sitemap Found", str(latest.sitemap_found), "Measured"])

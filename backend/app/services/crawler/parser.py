@@ -175,6 +175,9 @@ def parse_html_page(
     has_twitter_tags = len(twitter_tags) >= 1
 
     schema_types: List[str] = []
+    schema_raw_items: List[Dict[str, Any]] = []
+    has_sameas = False
+    has_schema_author_or_date = False
     ld_scripts = soup.find_all("script", attrs={"type": re.compile("application/ld\\+json", re.I)})
     for sc in ld_scripts:
         try:
@@ -184,14 +187,41 @@ def parse_html_page(
                 items = parsed_ld if isinstance(parsed_ld, list) else [parsed_ld]
                 for item in items:
                     if isinstance(item, dict):
+                        if item.get("sameAs"):
+                            has_sameas = True
+                        if item.get("author") or item.get("datePublished") or item.get("dateModified"):
+                            has_schema_author_or_date = True
+                        if len(schema_raw_items) < 6 and item.get("@type"):
+                            schema_raw_items.append(
+                                {
+                                    "@type": item.get("@type"),
+                                    "url": bool(item.get("url")),
+                                    "author": bool(item.get("author")),
+                                    "datePublished": bool(item.get("datePublished")),
+                                }
+                            )
                         t = item.get("@type")
                         if isinstance(t, list):
                             schema_types.extend(str(x) for x in t)
                         elif t:
                             schema_types.append(str(t))
                         for g in item.get("@graph", []) if isinstance(item.get("@graph"), list) else []:
-                            if isinstance(g, dict) and g.get("@type"):
-                                schema_types.append(str(g["@type"]))
+                            if isinstance(g, dict):
+                                if g.get("sameAs"):
+                                    has_sameas = True
+                                if g.get("author") or g.get("datePublished") or g.get("dateModified"):
+                                    has_schema_author_or_date = True
+                                if g.get("@type"):
+                                    schema_types.append(str(g["@type"]))
+                                    if len(schema_raw_items) < 6:
+                                        schema_raw_items.append(
+                                            {
+                                                "@type": g.get("@type"),
+                                                "url": bool(g.get("url")),
+                                                "author": bool(g.get("author")),
+                                                "datePublished": bool(g.get("datePublished")),
+                                            }
+                                        )
         except Exception:
             continue
 
@@ -201,17 +231,28 @@ def parse_html_page(
         soup.find_all("link", rel=lambda r: r and "stylesheet" in [x.lower() for x in (r if isinstance(r, list) else [r])])
     )
 
-    # Images
+    # Images & Accessibility media format tracking
     images = soup.find_all("img")
     images_count = len(images)
     images_missing_alt = sum(1 for img in images if not (img.get("alt") or "").strip())
+    legacy_images = 0
+    modern_images = 0
+    for img in images:
+        src_val = (img.get("src") or img.get("data-src") or "").split("?")[0].lower()
+        if src_val.endswith((".webp", ".avif")):
+            modern_images += 1
+        elif src_val.endswith((".png", ".jpg", ".jpeg")):
+            legacy_images += 1
 
-    # Links extraction (before decomposing tags)
+    # Links extraction & Accessibility checks (before decomposing tags)
     links_extracted: List[Dict[str, Any]] = []
     internal_links_count = 0
     external_links_count = 0
     nofollow_links_count = 0
+    generic_anchors = 0
+    icon_links_missing_label = 0
     seen_targets: set[str] = set()
+    generic_anchor_set = {"click here", "read more", "learn more", "here", "more", "link", "details"}
 
     for a in soup.find_all("a", href=True):
         href = a["href"].strip()
@@ -237,22 +278,60 @@ def parse_html_page(
         else:
             external_links_count += 1
 
+        anchor_txt = (a.get_text(" ", strip=True) or "")[:512]
+        if anchor_txt and anchor_txt.lower() in generic_anchor_set:
+            generic_anchors += 1
+        if not anchor_txt and not (a.get("aria-label") or a.get("title") or "").strip():
+            # Check if link wraps an image with alt text
+            child_img = a.find("img")
+            if not (child_img and (child_img.get("alt") or "").strip()):
+                icon_links_missing_label += 1
+
         if norm_target not in seen_targets:
             seen_targets.add(norm_target)
             links_extracted.append(
                 {
                     "target_url": norm_target[:1024],
-                    "anchor_text": (a.get_text(" ", strip=True) or "")[:512] or None,
+                    "anchor_text": anchor_txt or None,
                     "is_internal": is_internal,
                     "is_nofollow": is_nofollow,
                 }
             )
+
+    # AEO / GEO / Accessibility signals captured before decomposing tags
+    q_prefix_re = re.compile(r"^(what|how|why|when|where|which|who|can|does|do|is|are|should|will)\b|\?$", re.I)
+    question_headings = sum(
+        1 for lvl in ("h2", "h3") for txt in headings.get(lvl, []) if q_prefix_re.search(txt.strip())
+    )
+    list_count = len(soup.find_all(["ul", "ol"]))
+    table_count = len(soup.find_all("table"))
+    concise_answers = 0
+    for p_tag in soup.find_all("p"):
+        wc = len(WORD_RE.findall(p_tag.get_text(" ", strip=True)))
+        if 30 <= wc <= 85:
+            concise_answers += 1
+
+    # Heading hierarchy skips (e.g. h1 -> h3 without h2)
+    heading_skips = 0
+    prev_lvl = 0
+    for h_tag in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"]):
+        lvl = int(h_tag.name[1])
+        if prev_lvl and lvl - prev_lvl > 1:
+            heading_skips += 1
+        prev_lvl = lvl
+
+    has_meta_author_or_date = bool(
+        soup.find("meta", attrs={"name": re.compile("^(author|article:published_time|date)$", re.I)})
+        or soup.find("meta", attrs={"property": re.compile("^article:(published_time|modified_time|author)$", re.I)})
+        or soup.find("time")
+    )
 
     # Extract clean visible body text
     for hidden in soup(["script", "style", "noscript", "svg"]):
         hidden.decompose()
 
     body_text = soup.get_text(" ", strip=True)
+    stats_mentions = len(re.findall(r"\b\d+(?:\.\d+)?%|\b20[12]\d\b", body_text))
     words = WORD_RE.findall(body_text)
     word_count = len(words)
     html_bytes = len(html.encode("utf-8", errors="ignore"))
@@ -308,5 +387,20 @@ def parse_html_page(
         "security_headers_json": security_headers,
         "body_text_sample": body_text[:8000],
         "tech_stack": detect_tech_stack(html, lower_headers),
+        "aeo_geo_signals": {
+            "question_headings": question_headings,
+            "list_count": list_count,
+            "table_count": table_count,
+            "concise_answers": concise_answers,
+            "stats_mentions": stats_mentions,
+            "has_author_or_date": has_schema_author_or_date or has_meta_author_or_date,
+            "has_sameas": has_sameas,
+            "heading_skips": heading_skips,
+            "generic_anchors": generic_anchors,
+            "icon_links_missing_label": icon_links_missing_label,
+            "legacy_images": legacy_images,
+            "modern_images": modern_images,
+            "schema_raw_items": schema_raw_items,
+        },
         "links": links_extracted,
     }

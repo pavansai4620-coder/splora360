@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import admin, ai, audit, auth, backlinks, competitors, crawls, gsc, intelligence, keywords, projects, reports
+from app.api.routes import admin, advanced, ai, audit, auth, backlinks, competitors, crawls, gsc, intelligence, keywords, projects, reports
 from app.core.config import get_settings
 from app.core.database import Base, engine
 from app.services.scheduler import start_crawl_scheduler, stop_crawl_scheduler
@@ -52,3 +52,4 @@ app.include_router(ai.router, prefix=prefix)
 app.include_router(reports.router, prefix=prefix)
 app.include_router(admin.router, prefix=prefix)
 app.include_router(intelligence.router, prefix=prefix)
+app.include_router(advanced.router, prefix=prefix)

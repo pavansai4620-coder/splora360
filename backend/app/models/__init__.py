@@ -9,6 +9,8 @@ from app.models.seo import (
     GSCMetric,
     SystemSetting,
     AuditLog,
+    ShareLink,
+    PageSpeedSnapshot,
 )
 
 __all__ = [
@@ -24,4 +26,6 @@ __all__ = [
     "GSCMetric",
     "SystemSetting",
     "AuditLog",
+    "ShareLink",
+    "PageSpeedSnapshot",
 ]

@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { Gauge } from "lucide-react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Gauge, Laptop, Smartphone, Zap } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -10,12 +11,16 @@ import {
   YAxis,
 } from "recharts";
 
-import { Badge, Card, EmptyState, ProvenanceBadge } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState, Input, ProvenanceBadge } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
+import { toast } from "@/stores/toastStore";
 import { useUIStore } from "@/stores/uiStore";
 
 export function PerformancePage() {
   const activeProjectId = useUIStore((s) => s.activeProjectId);
+  const qc = useQueryClient();
+  const [psiUrl, setPsiUrl] = useState("");
+  const [strategy, setStrategy] = useState<"mobile" | "desktop">("mobile");
 
   const { data: overview } = useQuery({
     queryKey: ["project-overview", activeProjectId],
@@ -29,6 +34,25 @@ export function PerformancePage() {
     queryKey: ["crawl-pages-perf", jobId],
     queryFn: () => apiFetch<any[]>(`/crawls/${jobId}/pages`),
     enabled: !!jobId,
+  });
+
+  const { data: psiHistory = [] } = useQuery({
+    queryKey: ["pagespeed-history", activeProjectId],
+    queryFn: () => apiFetch<any[]>(`/projects/${activeProjectId}/pagespeed`),
+    enabled: !!activeProjectId,
+  });
+
+  const runPsiMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<any>(`/projects/${activeProjectId}/pagespeed`, {
+        method: "POST",
+        body: JSON.stringify({ target_url: psiUrl.trim() || null, strategy }),
+      }),
+    onSuccess: () => {
+      toast.success("Lighthouse / Core Web Vitals captured");
+      qc.invalidateQueries({ queryKey: ["pagespeed-history", activeProjectId] });
+    },
+    onError: (e: any) => toast.error("PageSpeed Insights failed", e.message),
   });
 
   if (!jobId) {
@@ -99,6 +123,98 @@ export function PerformancePage() {
             </BarChart>
           </ResponsiveContainer>
         </div>
+      </Card>
+
+      {/* Google PageSpeed Insights / Core Web Vitals */}
+      <Card className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Zap className="w-4 h-4 text-indigo" />
+              <h2 className="font-display font-bold text-sm text-ink">
+                Google Core Web Vitals & Lighthouse (PageSpeed Insights API)
+              </h2>
+            </div>
+            <p className="text-xs text-muted mt-0.5">
+              Measures real LCP, CLS, INP, FCP, and all 4 Lighthouse scores using Google&apos;s free PageSpeed v5 API.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant={strategy === "mobile" ? "primary" : "secondary"}
+              onClick={() => setStrategy("mobile")}
+            >
+              <Smartphone className="w-3.5 h-3.5" /> Mobile
+            </Button>
+            <Button
+              size="sm"
+              variant={strategy === "desktop" ? "primary" : "secondary"}
+              onClick={() => setStrategy("desktop")}
+            >
+              <Laptop className="w-3.5 h-3.5" /> Desktop
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Input
+            value={psiUrl}
+            onChange={(e) => setPsiUrl(e.target.value)}
+            placeholder={overview?.project?.base_url || "https://example.com (defaults to homepage)"}
+          />
+          <Button onClick={() => runPsiMutation.mutate()} disabled={runPsiMutation.isPending}>
+            {runPsiMutation.isPending ? "Running Lighthouse..." : "Measure Core Web Vitals"}
+          </Button>
+        </div>
+
+        {psiHistory.length > 0 && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                { label: "Lighthouse Performance", val: psiHistory[0].perf_score },
+                { label: "Accessibility", val: psiHistory[0].accessibility_score },
+                { label: "Best Practices", val: psiHistory[0].best_practices_score },
+                { label: "Lighthouse SEO", val: psiHistory[0].seo_score },
+              ].map((m) => (
+                <div key={m.label} className="rounded-xl border border-border bg-surface-muted/40 p-3">
+                  <p className="text-[11px] text-muted">{m.label}</p>
+                  <p className="font-display font-bold text-2xl text-ink tabular-nums mt-0.5">
+                    {m.val ?? "N/A"}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-border bg-surface-muted/60 text-muted">
+                    <th className="py-2 px-3">URL</th>
+                    <th className="py-2 px-3">Strategy</th>
+                    <th className="py-2 px-3">LCP</th>
+                    <th className="py-2 px-3">CLS</th>
+                    <th className="py-2 px-3">INP</th>
+                    <th className="py-2 px-3">FCP</th>
+                    <th className="py-2 px-3">Perf Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {psiHistory.slice(0, 6).map((s: any) => (
+                    <tr key={s.id} className="border-b border-border/60 last:border-0">
+                      <td className="py-2 px-3 font-mono text-indigo truncate max-w-[200px]">{s.url}</td>
+                      <td className="py-2 px-3 uppercase">{s.strategy}</td>
+                      <td className="py-2 px-3 font-mono tabular-nums">{s.lcp_ms ? `${Math.round(s.lcp_ms)} ms` : "N/A"}</td>
+                      <td className="py-2 px-3 font-mono tabular-nums">{s.cls ?? "N/A"}</td>
+                      <td className="py-2 px-3 font-mono tabular-nums">{s.inp_ms ? `${Math.round(s.inp_ms)} ms` : "N/A"}</td>
+                      <td className="py-2 px-3 font-mono tabular-nums">{s.fcp_ms ? `${Math.round(s.fcp_ms)} ms` : "N/A"}</td>
+                      <td className="py-2 px-3 font-mono font-bold tabular-nums">{s.perf_score ?? "N/A"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </Card>
 
       <Card className="overflow-hidden">

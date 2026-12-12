@@ -11,7 +11,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { Button, Card, EmptyState, ErrorBanner, ProvenanceBadge } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState, ErrorBanner, ProvenanceBadge } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 import { downloadCsvTemplate, formatNumber } from "@/lib/utils";
 import { useUIStore } from "@/stores/uiStore";
@@ -32,6 +32,12 @@ export function SearchConsolePage() {
     queryKey: ["gsc-oauth", activeProjectId],
     queryFn: () => apiFetch<any>(`/projects/${activeProjectId}/gsc/auth-url`),
     enabled: !!activeProjectId,
+  });
+
+  const { data: opps } = useQuery({
+    queryKey: ["gsc-opportunities", activeProjectId, gsc?.has_data],
+    queryFn: () => apiFetch<any>(`/projects/${activeProjectId}/gsc/opportunities`),
+    enabled: !!activeProjectId && !!gsc?.has_data,
   });
 
   const importCsv = useMutation({
@@ -181,6 +187,48 @@ export function SearchConsolePage() {
               </table>
             </div>
           </Card>
+
+          {opps?.has_data && opps.opportunities?.length > 0 && (
+            <Card className="overflow-hidden">
+              <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+                <div>
+                  <h2 className="font-display font-bold text-sm text-ink">
+                    Striking Distance Click Opportunities (Positions 4–20)
+                  </h2>
+                  <p className="text-xs text-muted">
+                    High-impression keywords closest to breaking top-3 results — prioritize Title/Meta CTR rewrites
+                  </p>
+                </div>
+                <ProvenanceBadge provenance="estimated" />
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-surface-muted/60 text-muted">
+                      <th className="py-2.5 px-4">Query / Page</th>
+                      <th className="py-2.5 px-4">Position</th>
+                      <th className="py-2.5 px-4">Impressions</th>
+                      <th className="py-2.5 px-4">Current CTR</th>
+                      <th className="py-2.5 px-4">Est. Click Gain</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {opps.opportunities.slice(0, 15).map((o: any, idx: number) => (
+                      <tr key={idx} className="border-b border-border/60 last:border-0">
+                        <td className="py-2.5 px-4 font-medium text-ink">{o.query}</td>
+                        <td className="py-2.5 px-4 font-mono tabular-nums">{o.position}</td>
+                        <td className="py-2.5 px-4 font-mono tabular-nums">{formatNumber(o.impressions)}</td>
+                        <td className="py-2.5 px-4 font-mono tabular-nums">{o.ctr}%</td>
+                        <td className="py-2.5 px-4">
+                          <Badge variant="success">+{formatNumber(o.estimated_gain_clicks)} clicks</Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
         </>
       )}
     </div>

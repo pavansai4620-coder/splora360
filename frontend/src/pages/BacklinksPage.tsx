@@ -26,6 +26,12 @@ export function BacklinksPage() {
     enabled: !!activeProjectId,
   });
 
+  const { data: linkOpps } = useQuery({
+    queryKey: ["link-opportunities", activeProjectId],
+    queryFn: () => apiFetch<any>(`/projects/${activeProjectId}/link-opportunities`),
+    enabled: !!activeProjectId,
+  });
+
   const uploadCsv = useMutation({
     mutationFn: async (file: File) => {
       const fd = new FormData();
@@ -154,6 +160,50 @@ export function BacklinksPage() {
           </div>
         </Card>
       </div>
+
+      {linkOpps?.has_crawl && linkOpps.opportunities?.length > 0 && (
+        <Card className="overflow-hidden">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+            <div>
+              <h2 className="font-display font-bold text-sm text-ink">
+                Where to Add Internal Links (Equity Simulator)
+              </h2>
+              <p className="text-xs text-muted">
+                High-equity crawled pages that currently do not link to under-linked pages
+              </p>
+            </div>
+            <ProvenanceBadge provenance="estimated" />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-border bg-surface-muted/60 text-muted">
+                  <th className="py-2.5 px-4">Add Link From (Source)</th>
+                  <th className="py-2.5 px-4">Source Equity</th>
+                  <th className="py-2.5 px-4">Link To (Target)</th>
+                  <th className="py-2.5 px-4">Target Inbound</th>
+                  <th className="py-2.5 px-4">Suggested Anchor</th>
+                  <th className="py-2.5 px-4">Impact</th>
+                </tr>
+              </thead>
+              <tbody>
+                {linkOpps.opportunities.slice(0, 12).map((op: any, idx: number) => (
+                  <tr key={idx} className="border-b border-border/60 last:border-0">
+                    <td className="py-2.5 px-4 font-mono text-indigo">{op.source_path}</td>
+                    <td className="py-2.5 px-4 font-mono tabular-nums">{op.source_equity}</td>
+                    <td className="py-2.5 px-4 font-mono text-ink">{op.target_path}</td>
+                    <td className="py-2.5 px-4 font-mono tabular-nums">{op.target_inbound}</td>
+                    <td className="py-2.5 px-4">{op.suggested_anchor}</td>
+                    <td className="py-2.5 px-4">
+                      <Badge variant={op.impact === "High" ? "success" : "indigo"}>{op.impact}</Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       {backlinks?.records?.length > 0 && (
         <Card className="overflow-hidden">

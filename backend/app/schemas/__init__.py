@@ -61,6 +61,10 @@ class ProjectUpdate(BaseModel):
     respect_robots: Optional[bool] = None
     use_playwright: Optional[bool] = None
     auto_crawl_frequency: Optional[str] = Field(default=None, pattern="^(none|daily|weekly)$")
+    brand_name: Optional[str] = Field(default=None, max_length=120)
+    brand_color: Optional[str] = Field(default=None, max_length=20)
+    webhook_url: Optional[str] = Field(default=None, max_length=500)
+    min_score_threshold: Optional[float] = Field(default=None, ge=0, le=100)
 
 
 class ProjectOut(BaseModel):
@@ -76,6 +80,11 @@ class ProjectOut(BaseModel):
     respect_robots: bool
     use_playwright: bool
     auto_crawl_frequency: str = "none"
+    brand_name: Optional[str] = None
+    brand_color: Optional[str] = None
+    webhook_url: Optional[str] = None
+    ci_api_token: Optional[str] = None
+    min_score_threshold: float = 75.0
     created_at: datetime
     updated_at: datetime
 
@@ -103,12 +112,18 @@ class CrawlJobOut(BaseModel):
     ssl_issuer: Optional[str] = None
     ssl_expires_at: Optional[str] = None
     tech_stack_json: Optional[List[str]] = None
+    llms_txt_found: Optional[bool] = None
+    ai_bots_policy_json: Optional[Dict[str, Any]] = None
+    crawl_log_json: Optional[List[Dict[str, Any]]] = None
     overall_score: Optional[float] = None
     technical_score: Optional[float] = None
     content_score: Optional[float] = None
     performance_score: Optional[float] = None
     links_score: Optional[float] = None
     indexability_score: Optional[float] = None
+    aeo_score: Optional[float] = None
+    geo_score: Optional[float] = None
+    eeat_score: Optional[float] = None
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     created_at: datetime

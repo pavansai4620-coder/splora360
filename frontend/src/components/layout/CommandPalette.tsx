@@ -16,8 +16,10 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   Swords,
+  Terminal,
 } from "lucide-react";
 
 import { useUIStore } from "@/stores/uiStore";
@@ -29,7 +31,9 @@ const ROUTE_COMMANDS = [
   { label: "Domain Overview, Sitemap & Robots Tester", path: "/domain-overview", icon: Globe, group: "Navigation" },
   { label: "Site Audit (47 Rules) & Crawl Diff", path: "/site-audit", icon: ShieldCheck, group: "Navigation" },
   { label: "On-Page Inspector & SERP Simulator", path: "/on-page", icon: FileSearch, group: "Navigation" },
-  { label: "Website Performance Analysis", path: "/performance", icon: Gauge, group: "Navigation" },
+  { label: "Website Performance & Core Web Vitals", path: "/performance", icon: Gauge, group: "Navigation" },
+  { label: "Deep Technical, JS Diff & CI/CD Suite", path: "/diagnostics", icon: Terminal, group: "Navigation" },
+  { label: "AEO · SEO · GEO Score & llms.txt", path: "/aeo-geo", icon: Sparkles, group: "Navigation" },
   { label: "Keywords & Cannibalization Detector", path: "/keywords", icon: KeyRound, group: "Navigation" },
   { label: "Competitor Website Comparison", path: "/competitors", icon: Swords, group: "Navigation" },
   { label: "Link Profile & Internal Equity Graph", path: "/backlinks", icon: Link2, group: "Navigation" },

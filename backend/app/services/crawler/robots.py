@@ -97,6 +97,24 @@ def fetch_robots_and_sitemap(base_url: str, respect_robots: bool = True) -> dict
     except Exception:
         pass
 
+    llms_txt_found = False
+    llms_txt_content = None
+    llms_url = urljoin(origin, "/llms.txt")
+    try:
+        validate_public_url(llms_url)
+        with httpx.Client(
+            timeout=settings.CRAWLER_REQUEST_TIMEOUT_SEC,
+            follow_redirects=True,
+            headers={"User-Agent": settings.CRAWLER_USER_AGENT},
+        ) as client:
+            l_resp = client.get(llms_url)
+            ctype = l_resp.headers.get("content-type", "").lower()
+            if l_resp.status_code == 200 and "text/html" not in ctype and len(l_resp.text.strip()) > 0:
+                llms_txt_found = True
+                llms_txt_content = l_resp.text[:15000]
+    except Exception:
+        pass
+
     def can_fetch(url: str) -> bool:
         if not respect_robots or not robots_found:
             return True
@@ -111,5 +129,7 @@ def fetch_robots_and_sitemap(base_url: str, respect_robots: bool = True) -> dict
         "sitemap_found": sitemap_found,
         "sitemap_urls_count": len(sitemap_urls),
         "sitemap_urls": sitemap_urls,
+        "llms_txt_found": llms_txt_found,
+        "llms_txt_content": llms_txt_content,
         "can_fetch": can_fetch,
     }

@@ -21,8 +21,10 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   Swords,
+  Terminal,
 } from "lucide-react";
 
 import { SploraLogo } from "@/components/brand/SploraLogo";
@@ -61,11 +63,13 @@ const NAV_GROUPS = [
       { to: "/site-audit", label: "Site Audit (47 Rules)", icon: ShieldCheck },
       { to: "/on-page", label: "On-Page Inspector", icon: FileSearch },
       { to: "/performance", label: "Performance", icon: Gauge },
+      { to: "/diagnostics", label: "Deep Diagnostics", icon: Terminal },
     ],
   },
   {
     label: "Intelligence",
     items: [
+      { to: "/aeo-geo", label: "AEO · SEO · GEO", icon: Sparkles },
       { to: "/keywords", label: "Keywords", icon: KeyRound },
       { to: "/competitors", label: "Competitors", icon: Swords },
       { to: "/backlinks", label: "Link Profile", icon: Link2 },
